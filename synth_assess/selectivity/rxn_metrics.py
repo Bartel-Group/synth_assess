@@ -428,13 +428,15 @@ class AnalyzeReactionSet():
                  reactions: ReactionSet,
                  target: str = None,
                  temperature: float = 300,
-                 environment: str = "air"
+                 environment: str = "air",
+                 include_solid_byproducts: bool = False
                  ):
         
         self.reactions = reactions
         self.temperature = temperature
         self.environment = environment
         self.target = target
+        self.include_solid_byproducts = include_solid_byproducts
     
     def target_rxns(
             self):
@@ -453,7 +455,10 @@ class AnalyzeReactionSet():
                                 for i in GAS_PARTIAL_PRESSURES[environment].keys()])
         for rxn in rxns:
             if CompTools(target).clean in [CompTools(i).clean for i in rxn.products]:
-                if set([i.reduced_composition for i in rxn.products]) <= allowed_products and (len(rxn.reactants) == 2 or len(set(rxn.reactants) - {Composition("O2")}) == 2):
+                if (len(rxn.reactants) == 2 or len(set(rxn.reactants) - {Composition("O2")}) == 2):
+                    if not self.include_solid_byproducts:
+                        if set([i.reduced_composition for i in rxn.products]) > allowed_products:
+                            continue
                     rxns_with_target.append(rxn)
 
         print('target rxns found')
@@ -498,12 +503,8 @@ class AnalyzeReactionSet():
             #In excess inert, O2 is not allowed as a reactant
             if environment == "air":
                 filtered_rxns = list(rxns.get_rxns_by_reactants([i.reduced_formula for i in rxn_prec]+["O2"]))
-                if any([k in rxn_prec for k in ['NbS2','BaS']]):
-                    print('f',filtered_rxns)
             else:
                 filtered_rxns = list(rxns.get_rxns_by_reactants([i.reduced_formula for i in rxn_prec]))
-                if any([k in rxn_prec for k in ['NbS2','BaS']]):
-                    print('f',filtered_rxns)
 
             filtered_rxns = [i for i in filtered_rxns if len(i.reactants) > 1]
             #Build the InterfaceReactionHull from the precursors and filtered reactions
